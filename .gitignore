@@ -1,0 +1,44 @@
+# Local config
+config.json
+
+# Server runtime files
+frame.pid
+frame.log
+
+# Photo library & generated caches
+WallpaperChannels/
+.ipad/
+.originals/
+sources.json
+
+# Exported archives / temp files
+*.zip
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+
+# macOS & Windows metadata
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# VS Code
+.vscode/
+
+# Xcode (mac-wrapper)
+DerivedData/
+build/
+xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.moved-aside
+*.xccheckout
+*.hmap
+*.app
+*.ipa
+*.dSYM
+*.dSYM.zip
