@@ -1,0 +1,66 @@
+{
+  "starry_night.jpg": {
+    "title": "The Starry Night",
+    "desc": "Vincent van Gogh, 1889 • Oil on canvas"
+  },
+  "mona_lisa.jpg": {
+    "title": "Mona Lisa",
+    "desc": "Leonardo da Vinci, c. 1503–1519 • Oil on poplar panel"
+  },
+  "girl_with_a_pearl_earring.jpg": {
+    "title": "Girl with a Pearl Earring",
+    "desc": "Johannes Vermeer, c. 1665 • Oil on canvas"
+  },
+  "the_great_wave_off_kanagawa.jpg": {
+    "title": "The Great Wave off Kanagawa",
+    "desc": "Katsushika Hokusai, c. 1831 • Woodblock print"
+  },
+  "the_scream.jpg": {
+    "title": "The Scream",
+    "desc": "Edvard Munch, 1893 • Oil, tempera, and pastel on cardboard"
+  },
+  "impression_sunrise.jpg": {
+    "title": "Impression, Sunrise",
+    "desc": "Claude Monet, 1872 • Oil on canvas"
+  },
+  "water_lilies.jpg": {
+    "title": "Water Lilies",
+    "desc": "Claude Monet, 1899–1926 series • Oil on canvas"
+  },
+  "the_night_watch.jpg": {
+    "title": "The Night Watch",
+    "desc": "Rembrandt van Rijn, 1642 • Oil on canvas"
+  },
+  "the_kiss.jpg": {
+    "title": "The Kiss",
+    "desc": "Gustav Klimt, 1907–1908 • Oil and gold leaf on canvas"
+  },
+  "sunday_afternoon_on_la_grande_jatte.jpg": {
+    "title": "A Sunday Afternoon on the Island of La Grande Jatte",
+    "desc": "Georges Seurat, 1884–1886 • Oil on canvas"
+  },
+  "wanderer_above_the_sea_of_fog.jpg": {
+    "title": "Wanderer above the Sea of Fog",
+    "desc": "Caspar David Friedrich, c. 1818 • Oil on canvas"
+  },
+  "the_birth_of_venus.jpg": {
+    "title": "The Birth of Venus",
+    "desc": "Sandro Botticelli, c. 1484–1486 • Tempera on canvas"
+  },
+  "american_gothic.jpg": {
+    "title": "American Gothic",
+    "desc": "Grant Wood, 1930 • Oil on beaverboard"
+  },
+  "cafe_terrace_at_night.jpg": {
+    "title": "Café Terrace at Night",
+    "desc": "Vincent van Gogh, 1888 • Oil on canvas"
+  },
+  "las_meninas.jpg": {
+    "title": "Las Meninas",
+    "desc": "Diego Velázquez, 1656 • Oil on canvas"
+  },
+  "the_persistence_of_memory.jpg": {
+    "title": "The Persistence of Memory",
+    "desc": "Salvador Dalí, 1931 • Oil on canvas"
+  }
+}

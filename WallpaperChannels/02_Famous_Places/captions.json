@@ -1,0 +1,62 @@
+{
+  "matterhorn.jpg": {
+    "title": "Matterhorn",
+    "desc": "Zermatt, Swiss Alps • 4,478 m"
+  },
+  "eiffel_tower.jpg": {
+    "title": "Eiffel Tower",
+    "desc": "Paris, France • Completed 1889"
+  },
+  "colosseum.jpg": {
+    "title": "Colosseum",
+    "desc": "Rome, Italy • Completed AD 80"
+  },
+  "machu_picchu.jpg": {
+    "title": "Machu Picchu",
+    "desc": "Cusco Region, Peru • 15th-century Inca citadel"
+  },
+  "taj_mahal.jpg": {
+    "title": "Taj Mahal",
+    "desc": "Agra, India • Built 1632–1648"
+  },
+  "santorini.jpg": {
+    "title": "Santorini",
+    "desc": "Cyclades, Greece • Volcanic island in the Aegean Sea"
+  },
+  "petra.jpg": {
+    "title": "Al-Khazneh (Petra)",
+    "desc": "Southern Jordan • Carved into sandstone cliffs"
+  },
+  "grand_canyon.jpg": {
+    "title": "Grand Canyon",
+    "desc": "Arizona, USA • Carved by the Colorado River"
+  },
+  "mount_fuji.jpg": {
+    "title": "Mount Fuji",
+    "desc": "Honshu, Japan • 3,776 m"
+  },
+  "kyoto_fushimi_inari.jpg": {
+    "title": "Fushimi Inari Taisha",
+    "desc": "Kyoto, Japan • Torii gate trails"
+  },
+  "lofoten_islands.jpg": {
+    "title": "Lofoten Islands",
+    "desc": "Northern Norway • Arctic archipelago"
+  },
+  "sagrada_familia.jpg": {
+    "title": "Sagrada Família",
+    "desc": "Barcelona, Spain • Designed by Antoni Gaudí"
+  },
+  "venice_grand_canal.jpg": {
+    "title": "Grand Canal",
+    "desc": "Venice, Italy • Main waterway through the city"
+  },
+  "great_wall.jpg": {
+    "title": "Great Wall of China",
+    "desc": "Northern China • Historic frontier fortifications"
+  },
+  "banff_moraine_lake.jpg": {
+    "title": "Moraine Lake",
+    "desc": "Banff National Park, Canada • Glacial lake in the Rockies"
+  }
+}

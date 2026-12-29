@@ -1,0 +1,16 @@
+{
+  "port": 8080,
+  "root_folder": "~/WallpaperChannels",
+  "allowed_ips": [
+    "127.0.0.1",
+    "::1",
+    "192.168.1.50"
+  ],
+  "slideshow_interval_sec": 300,
+  "awake_start_hour": 7,
+  "awake_end_hour": 23,
+  "latitude": 47.35,
+  "longitude": 8.28,
+  "zoom_earth_url": "https://zoom.earth/maps/radar/#view=47.35,8.28,8z",
+  "google_earth_url": "https://earth.google.com/web/@47.35,8.28,450a,50000d,35y,0h,0t,0r"
+}

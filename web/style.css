@@ -1,0 +1,933 @@
+/* Digital Frame — Lean V1
+ * Strict iOS 12.5.8 / Safari 12 compatibility:
+ *   - No Flexbox gap (uses margins)
+ *   - No inset shorthand, clamp(), min(), max(), aspect-ratio, dvh
+ *   - Includes -webkit- prefixes for transforms, filters, 3D flip, and user-select
+ */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #000000;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+.app-root {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background-color: #000000;
+}
+
+.app-root.hide-cursor,
+.app-root.hide-cursor * {
+  cursor: none !important;
+}
+
+.layer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* =========================================================
+ * Photo Layer — Two-Slot Crossfade & Portrait Blur-Fill
+ * ========================================================= */
+
+.photo-slot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  opacity: 0;
+  -webkit-transition: opacity 0.9s ease-in-out;
+  transition: opacity 0.9s ease-in-out;
+  will-change: opacity;
+}
+
+.photo-slot.is-visible {
+  opacity: 1;
+  z-index: 2;
+}
+
+.photo-bg {
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  bottom: -40px;
+  left: -40px;
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  opacity: 0;
+  -webkit-filter: blur(25px) brightness(0.45);
+  filter: blur(25px) brightness(0.45);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  pointer-events: none;
+}
+
+.is-ipad .photo-bg {
+  top: -24px;
+  right: -24px;
+  bottom: -24px;
+  left: -24px;
+  -webkit-filter: blur(12px) brightness(0.45);
+  filter: blur(12px) brightness(0.45);
+}
+
+.photo-slot.is-portrait .photo-bg {
+  opacity: 1;
+}
+
+.photo-img {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.photo-slot.is-portrait .photo-img {
+  object-fit: contain;
+}
+
+.empty-message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 80%;
+  max-width: 520px;
+  text-align: center;
+  -webkit-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+
+.empty-title {
+  font-size: 24px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 10px;
+}
+
+.empty-sub {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.55);
+  line-height: 1.45;
+}
+
+/* =========================================================
+ * Corner Scrims
+ * ========================================================= */
+
+.corner-scrim {
+  position: fixed;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 1;
+  -webkit-transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease;
+}
+
+.scrim-bottom-left {
+  left: 0;
+  bottom: 0;
+  width: 55%;
+  height: 38%;
+  background: -webkit-radial-gradient(0% 100%, ellipse farthest-corner, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.16) 42%, rgba(0, 0, 0, 0) 75%);
+  background: radial-gradient(ellipse at 0% 100%, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.16) 42%, rgba(0, 0, 0, 0) 75%);
+}
+
+.scrim-bottom-right {
+  right: 0;
+  bottom: 0;
+  width: 55%;
+  height: 38%;
+  background: -webkit-radial-gradient(100% 100%, ellipse farthest-corner, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.16) 42%, rgba(0, 0, 0, 0) 75%);
+  background: radial-gradient(ellipse at 100% 100%, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.16) 42%, rgba(0, 0, 0, 0) 75%);
+}
+
+.corner-scrim.is-overlay-hidden,
+.corner-scrim.is-empty {
+  opacity: 0;
+}
+
+/* =========================================================
+ * Bottom-Left Clock & Weather Overlay
+ * ========================================================= */
+
+.clock-widget {
+  position: fixed;
+  left: 32px;
+  bottom: 32px;
+  z-index: 6;
+  text-align: left;
+  pointer-events: none;
+  opacity: 1;
+  -webkit-transition: opacity 0.3s ease, -webkit-transform 1.2s ease;
+  transition: opacity 0.3s ease, transform 1.2s ease;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+}
+
+.clock-widget.is-overlay-hidden {
+  opacity: 0;
+}
+
+.corner-time {
+  font-size: 68px;
+  font-weight: 300;
+  line-height: 1.02;
+  letter-spacing: -1.5px;
+  color: rgba(255, 255, 255, 1);
+  font-variant-numeric: tabular-nums;
+}
+
+.corner-meta {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.meta-sep {
+  margin-left: 10px;
+  margin-right: 10px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.weather-block {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+
+.weather-icon {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.weather-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.weather-temp {
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+ * Bottom-Right Optional Caption Overlay
+ * ========================================================= */
+
+.caption-widget {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  max-width: 360px;
+  z-index: 6;
+  text-align: right;
+  pointer-events: none;
+  opacity: 1;
+  -webkit-transition: opacity 0.3s ease, -webkit-transform 1.2s ease;
+  transition: opacity 0.3s ease, transform 1.2s ease;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.caption-widget.is-overlay-hidden,
+.caption-widget.is-empty,
+.caption-widget.is-swapping {
+  opacity: 0;
+}
+
+.caption-title {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.caption-desc {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* =========================================================
+ * Invisible iPad Corner Tap Zones (120x120px)
+ * ========================================================= */
+
+.corner-tap-zone {
+  position: fixed;
+  bottom: 0;
+  width: 120px;
+  height: 120px;
+  z-index: 12;
+  background: transparent;
+}
+
+.tap-left {
+  left: 0;
+}
+
+.tap-right {
+  right: 0;
+}
+
+/* =========================================================
+ * Flip Clock Channel (#000000 pure black)
+ * ========================================================= */
+
+.flip-layer {
+  background-color: #000000;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.flip-stage {
+  text-align: center;
+  -webkit-transition: -webkit-transform 1.2s ease;
+  transition: transform 1.2s ease;
+}
+
+.flip-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.flip-card {
+  position: relative;
+  width: 280px;
+  height: 320px;
+  margin-right: 28px;
+  border-radius: 18px;
+  background-color: #1c1c1e;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+  -webkit-perspective: 1200px;
+  perspective: 1200px;
+}
+
+.flip-stage.hide-seconds #flip-minutes {
+  margin-right: 0;
+}
+
+.flip-stage.hide-seconds .flip-card-seconds {
+  display: none;
+}
+
+.flip-stage.show-seconds .flip-card {
+  width: 230px;
+  height: 270px;
+  margin-right: 24px;
+}
+
+.flip-stage.show-seconds .flip-card-seconds {
+  margin-right: 0;
+}
+
+.flip-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background-color: #1c1c1e;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.flip-static-top {
+  z-index: 1;
+}
+
+.flip-static-bottom {
+  z-index: 2;
+}
+
+.flip-static-top,
+.flip-anim-top {
+  top: 0;
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  background-image: -webkit-linear-gradient(top, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.08) 100%);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0.08) 100%);
+}
+
+.flip-static-bottom,
+.flip-anim-bottom {
+  bottom: 0;
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 18px;
+  background-image: -webkit-linear-gradient(top, rgba(0, 0, 0, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%);
+  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%);
+}
+
+.flip-digit {
+  display: block;
+  width: 100%;
+  height: 320px;
+  line-height: 320px;
+  font-size: 200px;
+  font-weight: 700;
+  letter-spacing: -6px;
+  color: #e5e5ea;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.flip-stage.show-seconds .flip-digit {
+  height: 270px;
+  line-height: 270px;
+  font-size: 164px;
+  letter-spacing: -5px;
+}
+
+.flip-static-bottom .flip-digit,
+.flip-anim-bottom .flip-digit {
+  position: relative;
+  top: -100%;
+}
+
+.flip-anim-top {
+  z-index: 4;
+  -webkit-transform-origin: 50% 100%;
+  transform-origin: 50% 100%;
+  -webkit-transform: rotateX(0deg);
+  transform: rotateX(0deg);
+  visibility: hidden;
+}
+
+.flip-anim-bottom {
+  z-index: 5;
+  -webkit-transform-origin: 50% 0%;
+  transform-origin: 50% 0%;
+  -webkit-transform: rotateX(90deg);
+  transform: rotateX(90deg);
+  visibility: hidden;
+}
+
+.flip-card.is-flipping .flip-anim-top {
+  visibility: visible;
+  -webkit-animation: flipTopDown 0.25s ease-in forwards;
+  animation: flipTopDown 0.25s ease-in forwards;
+}
+
+.flip-card.is-flipping .flip-anim-bottom {
+  visibility: visible;
+  -webkit-animation: flipBottomDown 0.25s ease-out 0.25s forwards;
+  animation: flipBottomDown 0.25s ease-out 0.25s forwards;
+}
+
+@-webkit-keyframes flipTopDown {
+  0% { -webkit-transform: rotateX(0deg); transform: rotateX(0deg); }
+  100% { -webkit-transform: rotateX(-90deg); transform: rotateX(-90deg); }
+}
+
+@keyframes flipTopDown {
+  0% { -webkit-transform: rotateX(0deg); transform: rotateX(0deg); }
+  100% { -webkit-transform: rotateX(-90deg); transform: rotateX(-90deg); }
+}
+
+@-webkit-keyframes flipBottomDown {
+  0% { -webkit-transform: rotateX(90deg); transform: rotateX(90deg); }
+  100% { -webkit-transform: rotateX(0deg); transform: rotateX(0deg); }
+}
+
+@keyframes flipBottomDown {
+  0% { -webkit-transform: rotateX(90deg); transform: rotateX(90deg); }
+  100% { -webkit-transform: rotateX(0deg); transform: rotateX(0deg); }
+}
+
+.flip-split-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background-color: #000000;
+  z-index: 8;
+}
+
+.flip-date {
+  margin-top: 34px;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  color: #8e8e93;
+}
+
+/* =========================================================
+ * Boot / Offline Message
+ * ========================================================= */
+
+.boot-screen {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  background-color: #000000;
+  text-align: center;
+  padding: 32px;
+}
+
+.boot-title {
+  font-size: 24px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 10px;
+}
+
+.boot-sub {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.offline-dot {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: rgba(255, 179, 64, 0.75);
+  z-index: 25;
+  pointer-events: none;
+}
+
+/* =========================================================
+ * 2-Second Feedback Pill
+ * ========================================================= */
+
+.feedback-pill {
+  position: fixed;
+  top: 36px;
+  left: 50%;
+  z-index: 40;
+  padding: 12px 26px;
+  border-radius: 999px;
+  background-color: rgba(20, 20, 22, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  -webkit-transform: translate(-50%, -10px);
+  transform: translate(-50%, -10px);
+  -webkit-transition: opacity 0.22s ease, -webkit-transform 0.22s ease;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.feedback-pill.is-visible {
+  opacity: 1;
+  -webkit-transform: translate(-50%, 0);
+  transform: translate(-50%, 0);
+}
+
+/* =========================================================
+ * Auto-Hiding Control Bar (iPad double-tap center)
+ * ========================================================= */
+
+.control-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  max-width: 96%;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background-color: rgba(20, 20, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  z-index: 45;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-transform: translate(-50%, 16px);
+  transform: translate(-50%, 16px);
+  -webkit-transition: opacity 0.25s ease, -webkit-transform 0.25s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.control-bar.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  -webkit-transform: translate(-50%, 0);
+  transform: translate(-50%, 0);
+}
+
+.control-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.control-channels {
+  margin-bottom: 10px;
+}
+
+.ctrl-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 14px;
+  margin-right: 7px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.ctrl-btn:last-child {
+  margin-right: 0;
+}
+
+.ctrl-btn:active {
+  background-color: rgba(255, 255, 255, 0.22);
+}
+
+.ctrl-btn.is-active {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #111111;
+  border-color: rgba(255, 255, 255, 0.95);
+}
+
+.ctrl-btn-accent {
+  background-color: rgba(90, 169, 255, 0.22);
+  border-color: rgba(90, 169, 255, 0.45);
+  color: #dbeeff;
+}
+
+.ctrl-divider {
+  display: inline-block;
+  width: 1px;
+  height: 22px;
+  background-color: rgba(255, 255, 255, 0.18);
+  margin-left: 2px;
+  margin-right: 9px;
+  margin-bottom: 6px;
+}
+
+/* =========================================================
+ * Shortcut Legend Overlay (? key)
+ * ========================================================= */
+
+.legend-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  pointer-events: none;
+  -webkit-transition: opacity 0.22s ease;
+  transition: opacity 0.22s ease;
+}
+
+.legend-overlay.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.legend-card {
+  width: 90%;
+  max-width: 680px;
+  padding: 28px 34px;
+  border-radius: 20px;
+  background-color: rgba(24, 24, 26, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.legend-header {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: baseline;
+  align-items: baseline;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.legend-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.legend-hint {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.legend-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.legend-table th {
+  text-align: left;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.5);
+  padding: 8px 6px 10px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.legend-table td {
+  padding: 8px 6px;
+  color: rgba(255, 255, 255, 0.88);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.legend-table tr:last-child td {
+  border-bottom: none;
+}
+
+.legend-table kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: #f2f2f7;
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+}
+
+/* =========================================================
+ * Narrow / Portrait Screens Fallback
+ * ========================================================= */
+
+@media (max-width: 820px) {
+  .flip-card {
+    width: 40vw;
+    height: 44vw;
+    margin-right: 4vw;
+    border-radius: 14px;
+  }
+
+  .flip-static-top,
+  .flip-anim-top {
+    border-top-left-radius: 14px;
+    border-top-right-radius: 14px;
+  }
+
+  .flip-static-bottom,
+  .flip-anim-bottom {
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 14px;
+  }
+
+  .flip-stage.show-seconds .flip-card {
+    width: 28vw;
+    height: 32vw;
+    margin-right: 3vw;
+  }
+
+  .flip-digit {
+    height: 44vw;
+    line-height: 44vw;
+    font-size: 26vw;
+  }
+
+  .flip-stage.show-seconds .flip-digit {
+    height: 32vw;
+    line-height: 32vw;
+    font-size: 19vw;
+  }
+
+  .caption-widget {
+    max-width: 240px;
+  }
+}
+
+/* =========================================================
+ * 55-Inch TV / Large Mac Display Scaling (>= 1400px)
+ * ========================================================= */
+
+@media (min-width: 1400px) {
+  .clock-widget {
+    left: 64px;
+    bottom: 64px;
+  }
+
+  .corner-time {
+    font-size: 96px;
+    letter-spacing: -2px;
+  }
+
+  .corner-meta {
+    font-size: 24px;
+    margin-top: 10px;
+  }
+
+  .weather-icon {
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+  }
+
+  .caption-widget {
+    right: 64px;
+    bottom: 64px;
+    max-width: 520px;
+  }
+
+  .caption-title {
+    font-size: 22px;
+  }
+
+  .caption-desc {
+    font-size: 16px;
+    margin-top: 6px;
+  }
+
+  .flip-card {
+    width: 420px;
+    height: 480px;
+    margin-right: 44px;
+    border-radius: 24px;
+  }
+
+  .flip-static-top,
+  .flip-anim-top {
+    border-top-left-radius: 24px;
+    border-top-right-radius: 24px;
+  }
+
+  .flip-static-bottom,
+  .flip-anim-bottom {
+    border-bottom-left-radius: 24px;
+    border-bottom-right-radius: 24px;
+  }
+
+  .flip-stage.show-seconds .flip-card {
+    width: 350px;
+    height: 400px;
+    margin-right: 36px;
+  }
+
+  .flip-digit {
+    height: 480px;
+    line-height: 480px;
+    font-size: 300px;
+    letter-spacing: -8px;
+  }
+
+  .flip-stage.show-seconds .flip-digit {
+    height: 400px;
+    line-height: 400px;
+    font-size: 246px;
+    letter-spacing: -7px;
+  }
+
+  .flip-date {
+    margin-top: 44px;
+    font-size: 34px;
+  }
+
+  .feedback-pill {
+    top: 48px;
+    font-size: 22px;
+    padding: 14px 32px;
+  }
+
+  .legend-card {
+    max-width: 780px;
+    padding: 34px 42px;
+  }
+
+  .legend-title {
+    font-size: 26px;
+  }
+
+  .legend-table {
+    font-size: 17px;
+  }
+}

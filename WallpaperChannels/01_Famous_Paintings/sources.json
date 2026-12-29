@@ -1,0 +1,42 @@
+{
+  "the_great_wave_off_kanagawa.jpg": {
+    "commons_file": "Great Wave off Kanagawa2.jpg",
+    "page_url": "https://commons.wikimedia.org/wiki/File:Great_Wave_off_Kanagawa2.jpg",
+    "artist": "After Katsushika Hokusai",
+    "license": "Public domain",
+    "width": 3840,
+    "height": 2628,
+    "orig_width": 8242,
+    "orig_height": 5640
+  },
+  "water_lilies.jpg": {
+    "commons_file": "Claude Monet - Water Lilies - Google Art Project.jpg",
+    "page_url": "https://commons.wikimedia.org/wiki/File:Claude_Monet_-_Water_Lilies_-_Google_Art_Project.jpg",
+    "artist": "Claude Monet",
+    "license": "Public domain",
+    "width": 3840,
+    "height": 3607,
+    "orig_width": 5610,
+    "orig_height": 5269
+  },
+  "sunday_afternoon_on_la_grande_jatte.jpg": {
+    "commons_file": "Georges Seurat - A Sunday on La Grande Jatte -- 1884 - Google Art Project.jpg",
+    "page_url": "https://commons.wikimedia.org/wiki/File:Georges_Seurat_-_A_Sunday_on_La_Grande_Jatte_--_1884_-_Google_Art_Project.jpg",
+    "artist": "Georges Seurat",
+    "license": "Public domain",
+    "width": 3840,
+    "height": 2556,
+    "orig_width": 30000,
+    "orig_height": 19970
+  },
+  "the_persistence_of_memory.jpg": {
+    "commons_file": "Nobility of Time - Salvador Dali - Shanghai copy - 1.jpg",
+    "page_url": "https://commons.wikimedia.org/wiki/File:Nobility_of_Time_-_Salvador_Dali_-_Shanghai_copy_-_1.jpg",
+    "artist": "Vassia Atanassova - Spiritia",
+    "license": "CC BY-SA 4.0",
+    "width": 2112,
+    "height": 2816,
+    "orig_width": 2112,
+    "orig_height": 2816
+  }
+}
