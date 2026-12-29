@@ -115,6 +115,8 @@ If the file is missing, malformed, or doesn't list a photo, the server ignores i
   2. Check client IP against `allowed_ips`. Drop all others (`403`).
   3. Resolve canonical paths (`os.path.realpath`). Block any path outside `root_folder` (`403`). Serve only `.jpg`, `.jpeg`, `.png`.
   4. Never forward router ports. Keep macOS Monterey Firewall enabled.
+  5. Treat this as a trusted-home-LAN-only service: it uses plain HTTP and binds to all interfaces for iPad access. The IP allowlist is not encryption or device authentication; an on-path network peer can observe photos or modify page assets.
+  6. Reserve a fixed iPad address, allow only that exact address plus loopback in `allowed_ips`, and use a host firewall or access point rule that actually restricts TCP port `8080` to that iPad. Verify the rule filters same-Wi-Fi client traffic. Do not use public/guest Wi-Fi; use a VPN or authenticated HTTPS endpoint for untrusted or remote access.
 
 ### B. Frontend (`web/index.html`, `web/style.css`, `web/app.js`)
 * **Strict iOS 12 Compatibility:**

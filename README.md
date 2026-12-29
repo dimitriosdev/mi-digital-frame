@@ -48,6 +48,15 @@ Edit `config.json` in any text editor and update:
 * **`awake_start_hour` / `awake_end_hour`:** Daytime hours to prevent Mac display sleep (default: `7` to `23`).
 * **`zoom_earth_url` / `google_earth_url`:** Your preferred starting map views.
 
+### Network Security (Important)
+
+The frame server uses plain HTTP and listens on all network interfaces so the iPad can reach it. The `allowed_ips` list rejects requests from other source addresses, but it does **not** encrypt traffic or authenticate a device; someone with access to the Wi-Fi traffic path could observe photos or alter the page delivered to a client.
+
+* Use this setup only on a trusted private home network. Do not use public or guest Wi-Fi, and do not forward port `8080` through your router.
+* Give the iPad a DHCP reservation and keep `allowed_ips` limited to `127.0.0.1`, `::1`, and that exact iPad address. Do not use a subnet, wildcard, or broad address range.
+* Configure a host firewall or access point that filters client-to-client traffic to allow inbound TCP port `8080` only from the reserved iPad address. A router firewall may not filter traffic between devices on the same Wi-Fi, so verify that the rule actually applies.
+* If you need access from an untrusted network, do not expose this HTTP port; use a VPN or an HTTPS endpoint with authentication.
+
 ### 3. Add and prepare your photos
 Create numbered, underscore-separated folders inside `~/WallpaperChannels/` (hidden folders like `.ipad` and empty folders are skipped automatically):
 
@@ -87,6 +96,7 @@ If `captions.json` is missing, malformed, or omits a photo, the caption area sim
 * Click **Allow** if macOS Monterey's Firewall asks about `python3`.
 * The script prints both your Mac URL (`http://localhost:8080`) and your iPad Wi-Fi URL (`http://<mac-ip>:8080`).
 * Quick health check: open `http://localhost:8080/api/health` in Safari.
+* Apply the network restrictions in **Network Security (Important)** above; the macOS app-firewall prompt alone does not restrict traffic to the iPad's IP.
 
 To stop the server later:
 ```bash
