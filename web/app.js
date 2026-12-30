@@ -250,45 +250,6 @@
     return (' ' + el.className + ' ').indexOf(' ' + cls + ' ') !== -1;
   }
 
-  function httpGetJson(url, timeoutMs, callback) {
-    var xhr = new XMLHttpRequest();
-    var done = false;
-    xhr.open('GET', url, true);
-    xhr.timeout = timeoutMs || 8000;
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState !== 4 || done) return;
-      done = true;
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          var data = JSON.parse(xhr.responseText);
-          callback(null, data);
-        } catch (parseErr) {
-          callback(parseErr, null);
-        }
-      } else {
-        callback(new Error('HTTP ' + xhr.status), null);
-      }
-    };
-    xhr.onerror = function () {
-      if (done) return;
-      done = true;
-      callback(new Error('Network error'), null);
-    };
-    xhr.ontimeout = function () {
-      if (done) return;
-      done = true;
-      callback(new Error('Timeout'), null);
-    };
-    try {
-      xhr.send(null);
-    } catch (sendErr) {
-      if (!done) {
-        done = true;
-        callback(sendErr, null);
-      }
-    }
-  }
-
   function getHashChannelIndex() {
     var hash = window.location.hash || '';
     var match = hash.match(/#ch=(\d+)/);
@@ -333,7 +294,7 @@
   function startHealthPolling() {
     if (healthTimer) return;
     healthTimer = setInterval(function () {
-      httpGetJson('/api/health', 5000, function (err, data) {
+      window.FrameApi.getJson('/api/health', 5000, function (err, data) {
         if (!err && data && data.status === 'ok') {
           if (typeof data.slideshow_interval_sec === 'number' && data.slideshow_interval_sec > 0) {
             prefs.serverIntervalSec = data.slideshow_interval_sec;
@@ -455,7 +416,7 @@
   }
 
   function fetchWeather() {
-    httpGetJson('/api/weather', 8000, function (err, data) {
+    window.FrameApi.getJson('/api/weather', 8000, function (err, data) {
       if (err || !data || typeof data.temp !== 'number' || isNaN(data.temp)) {
         hideWeather();
         return;
@@ -660,45 +621,6 @@
   // Shuffle Bag, History & Two-Slot Image Renderer
   // =========================================================
 
-  function shuffleArray(arr) {
-    var copy = arr.slice();
-    var i, j, tmp;
-    for (i = copy.length - 1; i > 0; i--) {
-      j = Math.floor(Math.random() * (i + 1));
-      tmp = copy[i];
-      copy[i] = copy[j];
-      copy[j] = tmp;
-    }
-    return copy;
-  }
-
-  function getChannelState(channel) {
-    if (!channelStates[channel.id]) {
-      channelStates[channel.id] = {
-        bag: [],
-        history: [],
-        historyIndex: -1
-      };
-    }
-    return channelStates[channel.id];
-  }
-
-  function drawNextFromBag(channel, st) {
-    var files = channel.files || [];
-    if (!files.length) return '';
-    if (!st.bag.length) {
-      st.bag = shuffleArray(files);
-      // Avoid repeating the same photo right at the reshuffle edge
-      if (st.bag.length > 1 && st.historyIndex >= 0 && st.bag[st.bag.length - 1] === st.history[st.historyIndex]) {
-        var swapIdx = 0;
-        var tmp = st.bag[swapIdx];
-        st.bag[swapIdx] = st.bag[st.bag.length - 1];
-        st.bag[st.bag.length - 1] = tmp;
-      }
-    }
-    return st.bag.pop();
-  }
-
   function encodePathPart(part) {
     return encodeURIComponent(part)
       .replace(/'/g, '%27')
@@ -771,7 +693,7 @@
     nextSlot.img.onerror = function () {
       if (token !== loadToken) return;
       // Check health silently in case Mac went to sleep
-      httpGetJson('/api/health', 5000, function (err, data) {
+      window.FrameApi.getJson('/api/health', 5000, function (err, data) {
         if (err || !data || data.status !== 'ok') {
           setOfflineState(true);
         }
@@ -801,13 +723,13 @@
       return;
     }
 
-    var st = getChannelState(ch);
+    var st = window.FramePhotoQueue.getChannelState(channelStates, ch);
     var nextFile = '';
     if (st.historyIndex < st.history.length - 1) {
       st.historyIndex += 1;
       nextFile = st.history[st.historyIndex];
     } else {
-      nextFile = drawNextFromBag(ch, st);
+      nextFile = window.FramePhotoQueue.drawNext(channelStates, ch);
       st.history.push(nextFile);
       if (st.history.length > MAX_HISTORY + 1) {
         st.history.shift();
@@ -829,7 +751,7 @@
       showPill('No previous photo');
       return;
     }
-    var st = getChannelState(ch);
+    var st = window.FramePhotoQueue.getChannelState(channelStates, ch);
     if (st.historyIndex > 0) {
       st.historyIndex -= 1;
       showPhoto(ch, st.history[st.historyIndex], true);
@@ -888,13 +810,13 @@
         syncOverlayVisibility();
       } else {
         addClass(elPhotoEmpty, 'is-hidden');
-        var st = getChannelState(ch);
+        var st = window.FramePhotoQueue.getChannelState(channelStates, ch);
         if (st.historyIndex >= 0 && st.history[st.historyIndex] && files.indexOf(st.history[st.historyIndex]) !== -1) {
           showPhoto(ch, st.history[st.historyIndex], false);
         } else {
           st.history = [];
           st.historyIndex = -1;
-          var firstFile = drawNextFromBag(ch, st);
+          var firstFile = window.FramePhotoQueue.drawNext(channelStates, ch);
           st.history.push(firstFile);
           st.historyIndex = 0;
           showPhoto(ch, firstFile, false);
@@ -1211,7 +1133,7 @@
     for (i = 0; i < channels.length; i++) {
       ch = channels[i];
       if (ch.type !== 'photos') continue;
-      st = getChannelState(ch);
+      st = window.FramePhotoQueue.getChannelState(channelStates, ch);
       validSet = {};
       for (k = 0; k < (ch.files || []).length; k++) {
         validSet[ch.files[k]] = true;
@@ -1226,7 +1148,7 @@
   }
 
   function loadFrameData(isManualReload, useHash) {
-    httpGetJson('/api/health', 6000, function (healthErr, healthData) {
+    window.FrameApi.getJson('/api/health', 6000, function (healthErr, healthData) {
       if (healthErr || !healthData || healthData.status !== 'ok') {
         if (!isBooted) {
           elBootTitle.textContent = 'Waiting for Digital Frame server…';
@@ -1242,7 +1164,7 @@
         prefs.serverIntervalSec = healthData.slideshow_interval_sec;
       }
 
-      httpGetJson('/api/channels', 8000, function (chErr, list) {
+      window.FrameApi.getJson('/api/channels', 8000, function (chErr, list) {
         if (chErr || !Array.isArray(list)) {
           if (isManualReload) {
             showPill('Reload Failed');

@@ -33,14 +33,28 @@ digital-frame/
 ├── BACKLOG.md
 ├── config.json
 ├── server.py
+├── frame_server/
+│   ├── config.py
+│   ├── channels.py
+│   ├── weather.py
+│   └── http_server.py
 ├── prep_photos.sh
 ├── start_frame.sh
 ├── stop_frame.sh
+├── tests/
 ├── web/
 │   ├── index.html
 │   ├── style.css
-│   └── app.js
+│   ├── app.js
+│   └── js/
+│       ├── frame-api.js
+│       └── frame-photo-queue.js
 └── mac-wrapper/        # Xcode 14.2 Swift project
+    ├── AppDelegate.swift
+    ├── FrameModels.swift
+    ├── FrameAPIClient.swift
+    ├── DisplaySleepController.swift
+    └── FrameInputController.swift
 ```
 
 ### `config.json`

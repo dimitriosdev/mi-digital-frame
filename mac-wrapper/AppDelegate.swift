@@ -1,29 +1,5 @@
 import Cocoa
 import WebKit
-import IOKit.pwr_mgt
-
-// MARK: - Models
-
-private struct HealthResponse: Decodable {
-    let status: String
-    let slideshowIntervalSec: Int?
-    let awakeStartHour: Int?
-    let awakeEndHour: Int?
-
-    enum CodingKeys: String, CodingKey {
-        case status
-        case slideshowIntervalSec = "slideshow_interval_sec"
-        case awakeStartHour = "awake_start_hour"
-        case awakeEndHour = "awake_end_hour"
-    }
-}
-
-private struct FrameChannel: Decodable {
-    let id: String
-    let name: String
-    let type: String
-    let url: String?
-}
 
 // Breaks WKUserContentController retain cycle
 private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
@@ -46,9 +22,6 @@ private final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
 
-    // Set to true while checking your Bluetooth numpad's raw keyCode values in Xcode's console.
-    private let debugLogKeyCodes = true
-
     private let defaultServerURL = "http://localhost:8080"
     private let lastChannelIDKey = "DigitalFrameLastChannelID"
     private let textFocusHandlerName = "frameTextInputFocus"
@@ -57,6 +30,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private let healthRefreshEveryChecks = 5 // Refresh awake hours every ~5 minutes
 
     private var serverBaseURL: String = "http://localhost:8080"
+    private lazy var apiClient = FrameAPIClient(baseURL: serverBaseURL)
+    private lazy var inputController = FrameInputController(
+        currentChannelIndex: { [weak self] in self?.currentChannelIndex ?? 0 },
+        channelCount: { [weak self] in self?.channels.count ?? 0 },
+        currentChannelType: { [weak self] in self?.currentChannel?.type },
+        isShowingLocalApp: { [weak self] in self?.isShowingLocalApp ?? false },
+        switchToChannel: { [weak self] index in
+            guard let self = self else { return }
+            self.switchToChannel(index: index)
+        },
+        sendFrameCommand: { [weak self] command in
+            guard let self = self else { return }
+            self.sendFrameCommand(command)
+        },
+        reloadChannels: { [weak self] in
+            guard let self = self else { return }
+            self.reloadChannelsAndApp()
+        },
+        closeLegend: { [weak self] in
+            guard let self = self else { return }
+            self.closeLegendIfNeeded()
+        }
+    )
     private var window: NSWindow!
     private var containerView: NSView!
     private var webView: WKWebView!
@@ -76,20 +72,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     private var currentChannelIndex: Int = 0
     private var isShowingLocalApp: Bool = false
     private var hasBooted: Bool = false
-    private var isWebTextInputFocused: Bool = false
     private var isRetryingHealth: Bool = false
 
     // Power management (daytime-only display sleep prevention)
-    private var awakeStartHour: Int = 7
-    private var awakeEndHour: Int = 23
-    private var sleepAssertionID: IOPMAssertionID = 0
-    private var hasSleepAssertion: Bool = false
+    private let sleepController = DisplaySleepController()
     private var sleepCheckCounter: Int = 0
 
     // Timers & monitors
     private var healthRetryTimer: Timer?
     private var sleepCheckTimer: Timer?
-    private var keyMonitor: Any?
 
     // MARK: - Lifecycle
 
@@ -100,7 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         buildWebView()
         buildStatusOverlay()
         buildFeedbackPill()
-        installKeyMonitor()
+        inputController.install()
         observeSystemWake()
 
         window.makeKeyAndOrderFront(nil)
@@ -128,14 +119,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         sleepCheckTimer?.invalidate()
         pillHideWorkItem?.cancel()
 
-        if let monitor = keyMonitor {
-            NSEvent.removeMonitor(monitor)
-            keyMonitor = nil
-        }
+        inputController.remove()
 
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: textFocusHandlerName)
-        releaseSleepAssertion()
+        sleepController.release()
         NSCursor.setHiddenUntilMouseMoves(false)
     }
 
@@ -388,51 +376,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     // MARK: - Server Health & Channel Loading
 
-    private func fetchHealth(completion: @escaping (HealthResponse?) -> Void) {
-        guard let url = URL(string: "\(serverBaseURL)/api/health") else {
-            completion(nil)
-            return
-        }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4.0)
-        request.httpMethod = "GET"
-
-        URLSession.shared.dataTask(with: request) { data, response, error in
-            guard error == nil,
-                  let http = response as? HTTPURLResponse,
-                  http.statusCode == 200,
-                  let data = data,
-                  let decoded = try? JSONDecoder().decode(HealthResponse.self, from: data),
-                  decoded.status == "ok" else {
-                DispatchQueue.main.async { completion(nil) }
-                return
-            }
-            DispatchQueue.main.async { completion(decoded) }
-        }.resume()
-    }
-
-    private func fetchChannels(completion: @escaping ([FrameChannel]?) -> Void) {
-        guard let url = URL(string: "\(serverBaseURL)/api/channels") else {
-            completion(nil)
-            return
-        }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6.0)
-        request.httpMethod = "GET"
-
-        URLSession.shared.dataTask(with: request) { data, response, error in
-            guard error == nil,
-                  let http = response as? HTTPURLResponse,
-                  http.statusCode == 200,
-                  let data = data,
-                  let decoded = try? JSONDecoder().decode([FrameChannel].self, from: data) else {
-                DispatchQueue.main.async { completion(nil) }
-                return
-            }
-            DispatchQueue.main.async { completion(decoded) }
-        }.resume()
-    }
-
     private func attemptInitialBoot() {
-        fetchHealth { [weak self] health in
+        apiClient.fetchHealth { [weak self] health in
             guard let self = self else { return }
             guard let health = health else {
                 self.scheduleHealthRetry()
@@ -440,7 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             }
 
             self.applyHealthSettings(health)
-            self.fetchChannels { [weak self] fetched in
+            self.apiClient.fetchChannels { [weak self] fetched in
                 guard let self = self else { return }
                 guard let fetched = fetched, !fetched.isEmpty else {
                     self.showStatusOverlay(
@@ -480,13 +425,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func applyHealthSettings(_ health: HealthResponse) {
-        if let start = health.awakeStartHour, (0...23).contains(start) {
-            awakeStartHour = start
-        }
-        if let end = health.awakeEndHour, (0...23).contains(end) {
-            awakeEndHour = end
-        }
-        updateSleepAssertion()
+        sleepController.updateHours(start: health.awakeStartHour, end: health.awakeEndHour)
     }
 
     // MARK: - Daytime-Only Sleep Prevention
@@ -501,16 +440,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc private func handleSystemDidWake() {
-        updateSleepAssertion()
+        sleepController.updateAssertion()
         refreshHealthInBackground()
     }
 
     private func startSleepTimer() {
         sleepCheckTimer?.invalidate()
-        updateSleepAssertion()
+        sleepController.updateAssertion()
         sleepCheckTimer = Timer.scheduledTimer(withTimeInterval: sleepCheckInterval, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            self.updateSleepAssertion()
+            self.sleepController.updateAssertion()
             self.sleepCheckCounter += 1
             if self.sleepCheckCounter >= self.healthRefreshEveryChecks {
                 self.sleepCheckCounter = 0
@@ -520,49 +459,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func refreshHealthInBackground() {
-        fetchHealth { [weak self] health in
+        apiClient.fetchHealth { [weak self] health in
             guard let self = self, let health = health else { return }
             self.applyHealthSettings(health)
         }
-    }
-
-    private func isWithinAwakeHours(now: Date = Date()) -> Bool {
-        let hour = Calendar.current.component(.hour, from: now)
-        if awakeStartHour == awakeEndHour {
-            return true
-        }
-        if awakeStartHour < awakeEndHour {
-            return hour >= awakeStartHour && hour < awakeEndHour
-        }
-        // Supports overnight windows (e.g. 22:00 to 06:00)
-        return hour >= awakeStartHour || hour < awakeEndHour
-    }
-
-    private func updateSleepAssertion() {
-        if isWithinAwakeHours() {
-            if !hasSleepAssertion {
-                var id: IOPMAssertionID = 0
-                let status = IOPMAssertionCreateWithName(
-                    kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                    IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                    "Digital Frame Daytime Display" as CFString,
-                    &id
-                )
-                if status == kIOReturnSuccess {
-                    sleepAssertionID = id
-                    hasSleepAssertion = true
-                }
-            }
-        } else {
-            releaseSleepAssertion()
-        }
-    }
-
-    private func releaseSleepAssertion() {
-        guard hasSleepAssertion else { return }
-        IOPMAssertionRelease(sleepAssertionID)
-        sleepAssertionID = 0
-        hasSleepAssertion = false
     }
 
     // MARK: - Channel Switching & JS Bridge
@@ -582,7 +482,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         currentChannelIndex = wrapped
         UserDefaults.standard.set(target.id, forKey: lastChannelIDKey)
-        isWebTextInputFocused = false
+        inputController.isTextInputFocused = false
 
         if target.type == "map" {
             guard let rawURL = target.url, let url = URL(string: rawURL) else {
@@ -620,14 +520,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         webView.evaluateJavaScript("window.frameCommand('\(escaped)')", completionHandler: nil)
     }
 
+    private func closeLegendIfNeeded() {
+        let js = "var el = document.getElementById('legend-overlay'); if (el && el.classList.contains('is-visible')) { window.frameCommand('toggleLegend'); }"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
     private func reloadChannelsAndApp() {
         let previousID = currentChannel?.id
-        fetchHealth { [weak self] health in
+        apiClient.fetchHealth { [weak self] health in
             guard let self = self else { return }
             if let health = health {
                 self.applyHealthSettings(health)
             }
-            self.fetchChannels { [weak self] fetched in
+            self.apiClient.fetchChannels { [weak self] fetched in
                 guard let self = self else { return }
                 guard let fetched = fetched, !fetched.isEmpty else {
                     self.showNativePill("Server Offline")
@@ -649,150 +554,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
-    // MARK: - Keyboard & Bluetooth Numpad Handling
-
-    private func installKeyMonitor() {
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self = self else { return event }
-            return self.handleKeyDown(event)
-        }
-    }
-
-    private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-
-        // Let Cmd, Ctrl, and Alt shortcuts pass straight through to macOS (Cmd+Q, Cmd+C, Ctrl+Cmd+F, etc.)
-        if flags.contains(.command) || flags.contains(.control) || flags.contains(.option) {
-            return event
-        }
-
-        let kc = event.keyCode
-        let charsIgnoring = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        let chars = event.characters ?? ""
-        let onMapChannel = (currentChannel?.type == "map")
-
-        if debugLogKeyCodes {
-            print("[KeyDebug] keyCode=\(kc) chars='\(chars)' ignoringMods='\(charsIgnoring)' map=\(onMapChannel) inputFocused=\(isWebTextInputFocused)")
-        }
-
-        // Swallow Escape so accidental presses never exit fullscreen; close legend if open
-        if kc == 53 {
-            if isShowingLocalApp {
-                let js = "var el = document.getElementById('legend-overlay'); if (el && el.classList.contains('is-visible')) { window.frameCommand('toggleLegend'); }"
-                webView.evaluateJavaScript(js, completionHandler: nil)
-            }
-            return nil
-        }
-
-        // If user is typing inside a map search bar, pass all non-Escape keys straight through
-        if onMapChannel && isWebTextInputFocused {
-            return event
-        }
-
-        // Numpad hardware keyCodes for 1-9 (layout-independent)
-        let numpadChannelMap: [UInt16: Int] = [
-            83: 0, // 1
-            84: 1, // 2
-            85: 2, // 3
-            86: 3, // 4
-            87: 4, // 5
-            88: 5, // 6
-            89: 6, // 7
-            91: 7, // 8 (note: keyCode 90 is unused on Mac keypads)
-            92: 8  // 9
-        ]
-        if let targetIdx = numpadChannelMap[kc] {
-            if targetIdx < channels.count {
-                switchToChannel(index: targetIdx)
-            }
-            return nil
-        }
-
-        // Channel switching: Numpad + (69) / - (78) and Arrow Right (124) / Left (123)
-        if kc == 69 || kc == 124 {
-            switchToChannel(index: currentChannelIndex + 1)
-            return nil
-        }
-        if kc == 78 || kc == 123 {
-            switchToChannel(index: currentChannelIndex - 1)
-            return nil
-        }
-
-        // Top-row digits 1-9
-        if charsIgnoring.count == 1, let digit = Int(charsIgnoring), (1...9).contains(digit) {
-            let targetIdx = digit - 1
-            if targetIdx < channels.count {
-                switchToChannel(index: targetIdx)
-            }
-            return nil
-        }
-
-        // On live map channels, leave every other key to Zoom Earth / Google Earth
-        if onMapChannel {
-            return event
-        }
-
-        // Photo & Clock controls (hardware numpad keyCodes first for Swiss layout compatibility)
-        switch kc {
-        case 82: // Numpad 0 -> Toggle Clock
-            sendFrameCommand("toggleClock")
-            return nil
-        case 65: // Numpad Decimal ('.' or Swiss ',') -> Toggle Captions
-            sendFrameCommand("toggleCaptions")
-            return nil
-        case 76, 49, 125: // Numpad Enter, Space, Arrow Down -> Next Photo
-            sendFrameCommand("nextPhoto")
-            return nil
-        case 75, 126: // Numpad /, Arrow Up -> Previous Photo
-            sendFrameCommand("prevPhoto")
-            return nil
-        case 67: // Numpad * -> Pause / Resume
-            sendFrameCommand("togglePause")
-            return nil
-        case 71: // Numpad Clear -> Pure Art / Restore
-            sendFrameCommand("togglePureArt")
-            return nil
-        case 81: // Numpad = -> Toggle Seconds
-            sendFrameCommand("toggleSeconds")
-            return nil
-        case 51: // Backspace -> Reload Frame
-            reloadChannelsAndApp()
-            return nil
-        default:
-            break
-        }
-
-        // Shortcut Legend ('?' works on Swiss Shift+' and US Shift+/)
-        if chars == "?" {
-            sendFrameCommand("toggleLegend")
-            return nil
-        }
-
-        // Mac keyboard letter shortcuts (matches physical label on Swiss & US layouts)
-        switch charsIgnoring {
-        case "h":
-            sendFrameCommand("toggleClock")
-            return nil
-        case "i":
-            sendFrameCommand("toggleCaptions")
-            return nil
-        case "p":
-            sendFrameCommand("togglePause")
-            return nil
-        case "z":
-            sendFrameCommand("togglePureArt")
-            return nil
-        case "s":
-            sendFrameCommand("toggleSeconds")
-            return nil
-        case "r":
-            reloadChannelsAndApp()
-            return nil
-        default:
-            return nil // Ignore stray unmapped keys on photo/clock channels
-        }
-    }
-
     // MARK: - WKScriptMessageHandler
 
     func userContentController(
@@ -800,7 +561,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         didReceive message: WKScriptMessage
     ) {
         if message.name == textFocusHandlerName, let focused = message.body as? Bool {
-            isWebTextInputFocused = focused
+            inputController.isTextInputFocused = focused
         }
     }
 

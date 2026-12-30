@@ -15,21 +15,32 @@ digital-frame/
 ├── SPEC.md                 # Lean V1 blueprint (read-only reference)
 ├── BACKLOG.md              # V2 ideas (kept separate from V1)
 ├── config.json             # Local settings (port, IPs, sleep hours, weather, map URLs)
-├── server.py               # Read-only (GET-only) Python 3 server (zero pip installs)
+├── server.py               # Server entry point (zero pip installs)
+├── frame_server/            # Config, channels, weather and HTTP server modules
+├── tests/                   # Python unittest and frontend smoke checks
 ├── prep_photos.sh          # Converts/resizes photos to 4K + .ipad/ 1536px copies
 ├── start_frame.sh          # Starts server.py in background and writes frame.pid
 ├── stop_frame.sh           # Stops only the frame.pid process cleanly
 ├── web/                    # Shared ES2017 / iOS 12-safe frontend
 │   ├── index.html
 │   ├── style.css
-│   └── app.js
+│   ├── app.js               # App orchestration and interaction state
+│   └── js/
+│       ├── frame-api.js
+│       └── frame-photo-queue.js
 └── mac-wrapper/            # Xcode 14.2 Swift wrapper for Mac + 55" TV
     ├── README.md
     ├── main.swift
     ├── AppDelegate.swift
+    ├── FrameModels.swift
+    ├── FrameAPIClient.swift
+    ├── DisplaySleepController.swift
+    ├── FrameInputController.swift
     ├── Info.plist
     └── DigitalFrame.entitlements
 ```
+
+Run the dependency-free checks from the repository root with `python -m unittest discover -s tests -v` and `node tests/test_frontend.js`.
 
 ---
 
